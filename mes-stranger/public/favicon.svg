@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#080D18" />
+  <rect x="1" y="1" width="62" height="62" rx="15" stroke="#26384E" stroke-width="2" />
+  <defs>
+    <linearGradient id="vkGradA" x1="12" y1="14" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#83D8FF" />
+      <stop offset="100%" stop-color="#42B8F5" />
+    </linearGradient>
+    <linearGradient id="vkGradB" x1="22" y1="20" x2="52" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#42B8F5" />
+      <stop offset="100%" stop-color="#83D8FF" />
+    </linearGradient>
+  </defs>
+  <path
+    d="M15 24C15 18.477 19.477 14 25 14H33C38.523 14 43 18.477 43 24C43 29.523 38.523 34 33 34H25L18.5 39.2C17.186 40.251 15 39.315 15 37.632V24Z"
+    stroke="url(#vkGradA)"
+    stroke-width="3.2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M49 40C49 45.523 44.523 50 39 50H31C25.477 50 21 45.523 21 40C21 34.477 25.477 30 31 30H39L45.5 24.8C46.814 23.749 49 24.685 49 26.368V40Z"
+    fill="#080D18"
+    fill-opacity="0.78"
+    stroke="url(#vkGradB)"
+    stroke-width="3.2"
+    stroke-linejoin="round"
+  />
+  <circle cx="32" cy="32" r="3.4" fill="#83D8FF" />
+</svg>

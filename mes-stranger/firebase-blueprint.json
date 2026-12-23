@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile, PII isolated to the owner only.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "ageVerified": { "type": "boolean" },
+        "preferredCommunity": { "type": "string", "enum": ["worldwide", "bangladesh"] },
+        "preferredLanguage": { "type": "string", "maxLength": 40 },
+        "interests": { "type": "array", "description": "Up to 5 selected interest strings." },
+        "shareInterests": { "type": "boolean" },
+        "showTyping": { "type": "boolean" },
+        "piiGuard": { "type": "boolean" },
+        "role": { "type": "string", "enum": ["user"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "ageVerified", "preferredCommunity", "preferredLanguage", "interests", "shareInterests", "showTyping", "piiGuard", "role", "createdAt", "updatedAt"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "A user blocked by the owner so they are never rematched.",
+      "type": "object",
+      "properties": {
+        "blockedUserId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "alias": { "type": "string", "maxLength": 40 },
+        "reason": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["blockedUserId", "alias", "createdAt"]
+    },
+    "PresenceRecord": {
+      "title": "PresenceRecord",
+      "description": "Minimal non-PII live presence heartbeat for real online counts.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "community": { "type": "string", "enum": ["worldwide", "bangladesh"] },
+        "status": { "type": "string", "enum": ["online", "waiting", "in_chat"] },
+        "lastSeen": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "community", "status", "lastSeen"]
+    },
+    "MatchQueueEntry": {
+      "title": "MatchQueueEntry",
+      "description": "Anonymous matchmaking queue record containing no personal contact details.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "alias": { "type": "string", "maxLength": 40 },
+        "community": { "type": "string", "enum": ["worldwide", "bangladesh"] },
+        "language": { "type": "string", "maxLength": 40 },
+        "interests": { "type": "array", "description": "Up to 5 interest tags." },
+        "status": { "type": "string", "enum": ["waiting", "matched"] },
+        "roomId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchedWith": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "alias", "community", "language", "interests", "status", "createdAt", "updatedAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "Real-time 1-on-1 conversation room between two verified participants.",
+      "type": "object",
+      "properties": {
+        "participantA": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantB": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantAAlias": { "type": "string", "maxLength": 40 },
+        "participantBAlias": { "type": "string", "maxLength": 40 },
+        "community": { "type": "string", "enum": ["worldwide", "bangladesh"] },
+        "language": { "type": "string", "maxLength": 40 },
+        "sharedInterests": { "type": "array", "description": "Up to 5 shared interest strings." },
+        "status": { "type": "string", "enum": ["waiting_invite", "active", "ended"] },
+        "endedBy": { "type": "string", "maxLength": 128 },
+        "endedReason": { "type": "string", "enum": ["left", "blocked", "reported"] },
+        "typingA": { "type": "boolean" },
+        "typingB": { "type": "boolean" },
+        "lastReadA": { "type": "string", "format": "date-time" },
+        "lastReadB": { "type": "string", "format": "date-time" },
+        "talkAgainA": { "type": "boolean" },
+        "talkAgainB": { "type": "boolean" },
+        "rematchRoomId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantA", "participantB", "participantAAlias", "participantBAlias", "community", "language", "sharedInterests", "status", "typingA", "typingB", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message within a 1-on-1 chat room supporting optional reply quote and participant reactions.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderAlias": { "type": "string", "maxLength": 40 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "replyTo": {
+          "type": "object",
+          "properties": {
+            "messageId": { "type": "string", "maxLength": 128 },
+            "senderAlias": { "type": "string", "maxLength": 40 },
+            "text": { "type": "string", "maxLength": 200 }
+          }
+        },
+        "reactions": {
+          "type": "object",
+          "description": "Map of participant UID to reaction emoji (max 2 entries)."
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderAlias", "text", "createdAt"]
+    },
+    "SafetyReport": {
+      "title": "SafetyReport",
+      "description": "User-submitted moderation report for safety review.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportedUserId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["harassment", "spam", "inappropriate", "personal_info", "other"] },
+        "details": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "reportedUserId", "roomId", "category", "details", "status", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Admin role assignment document managed strictly outside the client SDK.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["uid"]
+    },
+    "FeedbackEntry": {
+      "title": "FeedbackEntry",
+      "description": "Private user feedback comment readable and manageable strictly by the site owner.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorAlias": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "community": { "type": "string", "enum": ["worldwide", "bangladesh"] },
+        "category": { "type": "string", "enum": ["liked", "bug", "suggestion", "thoughts"] },
+        "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["new", "reviewed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "authorAlias", "community", "category", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and private preferences."
+    },
+    "/users/{userId}/blocked/{blockedUserId}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "Owner-only list of blocked participant IDs."
+    },
+    "/presence/{userId}": {
+      "schema": { "$ref": "#/entities/PresenceRecord" },
+      "description": "Non-PII live presence heartbeats for online counts."
+    },
+    "/matchQueue/{userId}": {
+      "schema": { "$ref": "#/entities/MatchQueueEntry" },
+      "description": "Anonymous matchmaking queue entries."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "Active and ended 1-on-1 chat rooms."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Immutable chat messages guarded by parent room membership."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SafetyReport" },
+      "description": "Safety moderation reports."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin lookup collection."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackEntry" },
+      "description": "Write-only public feedback comments readable strictly by the verified site owner."
+    }
+  }
+}

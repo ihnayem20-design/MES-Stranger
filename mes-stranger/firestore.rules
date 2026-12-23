@@ -1,0 +1,507 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isGuestOrAuthUid(uid) {
+      return isValidId(uid) && (
+        (isSignedIn() && request.auth.uid == uid)
+        || uid.matches('^g_[a-zA-Z0-9_\\-]{8,64}$')
+      );
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'mdirfat31@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidCommunity(val) {
+      return val is string && (val == 'worldwide' || val == 'bangladesh');
+    }
+
+    function isValidInterestsList(arr) {
+      return arr is list && arr.size() <= 5 && (
+        arr.size() == 0 || (arr[0] is string && arr[0].size() <= 32)
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'ageVerified', 'preferredCommunity',
+        'preferredLanguage', 'interests', 'shareInterests',
+        'showTyping', 'piiGuard', 'role', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'photoURL', 'ageVerified',
+        'preferredCommunity', 'preferredLanguage', 'interests',
+        'shareInterests', 'showTyping', 'piiGuard', 'role',
+        'createdAt', 'updatedAt'
+      ])
+      && data.uid == userId
+      && isValidId(data.uid)
+      && isValidString(data.displayName, 1, 80)
+      && (!('email' in data) || isValidString(data.email, 0, 120))
+      && (!('photoURL' in data) || isValidString(data.photoURL, 0, 500))
+      && data.ageVerified is bool
+      && isValidCommunity(data.preferredCommunity)
+      && isValidString(data.preferredLanguage, 1, 40)
+      && isValidInterestsList(data.interests)
+      && data.shareInterests is bool
+      && data.showTyping is bool
+      && data.piiGuard is bool
+      && data.role == 'user'
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidBlockedUser(data, blockedUserId) {
+      return data.keys().hasAll(['blockedUserId', 'alias', 'createdAt'])
+      && data.keys().hasOnly(['blockedUserId', 'alias', 'reason', 'createdAt'])
+      && data.blockedUserId == blockedUserId
+      && isValidId(data.blockedUserId)
+      && isValidString(data.alias, 1, 40)
+      && (!('reason' in data) || isValidString(data.reason, 0, 200))
+      && data.createdAt is timestamp;
+    }
+
+    function isValidPresence(data, userId) {
+      return data.keys().hasAll(['uid', 'community', 'status', 'lastSeen'])
+      && data.keys().hasOnly(['uid', 'community', 'status', 'lastSeen'])
+      && data.uid == userId
+      && isValidId(data.uid)
+      && isValidCommunity(data.community)
+      && data.status in ['online', 'waiting', 'in_chat']
+      && data.lastSeen is timestamp;
+    }
+
+    function isValidMatchQueueEntry(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'alias', 'community', 'language', 'interests',
+        'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'alias', 'community', 'language', 'interests',
+        'status', 'roomId', 'matchedWith', 'createdAt', 'updatedAt'
+      ])
+      && data.uid == userId
+      && isValidId(data.uid)
+      && isValidString(data.alias, 1, 40)
+      && isValidCommunity(data.community)
+      && isValidString(data.language, 1, 40)
+      && isValidInterestsList(data.interests)
+      && data.status in ['waiting', 'matched']
+      && (!('roomId' in data) || isValidId(data.roomId))
+      && (!('matchedWith' in data) || isValidId(data.matchedWith))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidChatRoom(data) {
+      return data.keys().hasAll([
+        'participantA', 'participantB', 'participantAAlias', 'participantBAlias',
+        'community', 'language', 'sharedInterests', 'status',
+        'typingA', 'typingB', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'participantA', 'participantB', 'participantAAlias', 'participantBAlias',
+        'community', 'language', 'sharedInterests', 'status',
+        'endedBy', 'endedReason', 'typingA', 'typingB',
+        'lastReadA', 'lastReadB', 'talkAgainA', 'talkAgainB', 'rematchRoomId',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.participantA)
+      && isValidString(data.participantB, 1, 128)
+      && (data.participantB == 'OPEN' || isValidId(data.participantB))
+      && isValidString(data.participantAAlias, 1, 40)
+      && isValidString(data.participantBAlias, 1, 40)
+      && isValidCommunity(data.community)
+      && isValidString(data.language, 1, 40)
+      && isValidInterestsList(data.sharedInterests)
+      && data.status in ['waiting_invite', 'active', 'ended']
+      && (!('endedBy' in data) || isValidId(data.endedBy))
+      && (!('endedReason' in data) || data.endedReason in ['left', 'blocked', 'reported'])
+      && data.typingA is bool
+      && data.typingB is bool
+      && (!('lastReadA' in data) || data.lastReadA is timestamp)
+      && (!('lastReadB' in data) || data.lastReadB is timestamp)
+      && (!('talkAgainA' in data) || data.talkAgainA is bool)
+      && (!('talkAgainB' in data) || data.talkAgainB is bool)
+      && (!('rematchRoomId' in data) || isValidId(data.rematchRoomId))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidReplyTo(reply) {
+      return reply is map
+        && reply.keys().hasAll(['messageId', 'senderAlias', 'text'])
+        && reply.keys().hasOnly(['messageId', 'senderAlias', 'text'])
+        && isValidId(reply.messageId)
+        && isValidString(reply.senderAlias, 1, 40)
+        && isValidString(reply.text, 1, 200);
+    }
+
+    function isValidReactionsMap(reactions) {
+      return reactions is map && reactions.size() <= 2;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderAlias', 'text', 'createdAt'])
+      && data.keys().hasOnly(['senderId', 'senderAlias', 'text', 'replyTo', 'reactions', 'createdAt'])
+      && isValidId(data.senderId)
+      && isValidString(data.senderAlias, 1, 40)
+      && isValidString(data.text, 1, 1000)
+      && (!('replyTo' in data) || isValidReplyTo(data.replyTo))
+      && (!('reactions' in data) || isValidReactionsMap(data.reactions))
+      && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll([
+        'reporterId', 'reportedUserId', 'roomId', 'category',
+        'details', 'status', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'reporterId', 'reportedUserId', 'roomId', 'category',
+        'details', 'status', 'createdAt'
+      ])
+      && isValidId(data.reporterId)
+      && isValidId(data.reportedUserId)
+      && isValidId(data.roomId)
+      && data.category in ['harassment', 'spam', 'inappropriate', 'personal_info', 'other']
+      && isValidString(data.details, 0, 500)
+      && data.status == 'open'
+      && data.createdAt is timestamp;
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll([
+        'senderId', 'authorAlias', 'community', 'category',
+        'message', 'status', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'senderId', 'authorAlias', 'community', 'category',
+        'rating', 'message', 'status', 'createdAt'
+      ])
+      && isValidId(data.senderId)
+      && isValidString(data.authorAlias, 1, 40)
+      && isValidCommunity(data.community)
+      && data.category in ['liked', 'bug', 'suggestion', 'thoughts']
+      && (!('rating' in data) || (data.rating is int && data.rating >= 1 && data.rating <= 5))
+      && isValidString(data.message, 1, 1000)
+      && data.status in ['new', 'reviewed']
+      && data.createdAt is timestamp;
+    }
+
+    function isRoomParticipant(roomData, uid) {
+      return roomData.participantA == uid || roomData.participantB == uid;
+    }
+
+    // --- Collection: /admins/{userId} (read self only, no client writes) ---
+    match /admins/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Collection: /users/{userId} (strict PII isolation, verified owners only) ---
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'photoURL', 'ageVerified',
+          'preferredCommunity', 'preferredLanguage', 'interests',
+          'shareInterests', 'showTyping', 'piiGuard', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+
+      match /blocked/{blockedUserId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(blockedUserId) && request.auth.uid == userId;
+        allow list: if isVerifiedUser() && request.auth.uid == userId;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(blockedUserId)
+          && request.auth.uid == userId
+          && blockedUserId != request.auth.uid
+          && isValidBlockedUser(incoming(), blockedUserId)
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(blockedUserId)
+          && request.auth.uid == userId;
+      }
+    }
+
+    // --- Collection: /presence/{userId} (zero PII live presence count, direct guest & auth) ---
+    match /presence/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if existing().status in ['online', 'waiting', 'in_chat'];
+
+      allow create: if isGuestOrAuthUid(userId)
+        && isValidPresence(incoming(), userId)
+        && incoming().lastSeen == request.time;
+
+      allow update: if isGuestOrAuthUid(userId)
+        && isValidPresence(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().lastSeen == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['community', 'status', 'lastSeen']);
+
+      allow delete: if isGuestOrAuthUid(userId);
+    }
+
+    // --- Collection: /matchQueue/{userId} (anonymous zero-PII matching pool) ---
+    match /matchQueue/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if existing().status == 'waiting';
+
+      allow create: if isGuestOrAuthUid(userId)
+        && isValidMatchQueueEntry(incoming(), userId)
+        && incoming().status == 'waiting'
+        && !('roomId' in incoming())
+        && !('matchedWith' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidMatchQueueEntry(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner updates preferences while waiting
+          (
+            isGuestOrAuthUid(userId)
+            && existing().status == 'waiting'
+            && incoming().status == 'waiting'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'alias', 'community', 'language', 'interests', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Matchmaking pairs a waiting entry atomically into an active room
+          (
+            existing().status == 'waiting'
+            && incoming().status == 'matched'
+            && ('roomId' in incoming())
+            && ('matchedWith' in incoming())
+            && incoming().matchedWith != userId
+            && isValidId(incoming().roomId)
+            && isGuestOrAuthUid(incoming().matchedWith)
+            && existsAfter(/databases/$(database)/documents/rooms/$(incoming().roomId))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'roomId', 'matchedWith', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isGuestOrAuthUid(userId);
+    }
+
+    // --- Collection: /rooms/{roomId} (direct guest & auth 1-on-1 rooms, zero PII) ---
+    match /rooms/{roomId} {
+      allow get: if isValidId(roomId);
+      allow list: if isAdmin();
+
+      allow create: if isValidId(roomId)
+        && isValidChatRoom(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().typingA == false
+        && incoming().typingB == false
+        && (
+          (
+            incoming().status == 'active'
+            && incoming().participantA != incoming().participantB
+            && incoming().participantB != 'OPEN'
+            && isGuestOrAuthUid(incoming().participantB)
+          )
+          ||
+          (
+            incoming().status == 'waiting_invite'
+            && isGuestOrAuthUid(incoming().participantA)
+            && incoming().participantB == 'OPEN'
+          )
+        );
+
+      allow update: if isValidId(roomId)
+        && isValidChatRoom(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().participantA == existing().participantA
+        && (
+          isAdmin()
+          || (
+            // Terminal State Lock: ended rooms cannot be reopened
+            existing().status != 'ended'
+            && (
+              // Action 1: Join an open invite room
+              (
+                existing().status == 'waiting_invite'
+                && existing().participantB == 'OPEN'
+                && incoming().participantB != existing().participantA
+                && isGuestOrAuthUid(incoming().participantB)
+                && incoming().status == 'active'
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'participantB', 'participantBAlias', 'status', 'updatedAt'
+                ])
+              )
+              ||
+              // Action 2: Participant A updates typing / read cursor
+              (
+                existing().status == 'active'
+                && incoming().participantB == existing().participantB
+                && incoming().status == 'active'
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'typingA', 'lastReadA', 'updatedAt'
+                ])
+              )
+              ||
+              // Action 3: Participant B updates typing / read cursor
+              (
+                existing().status == 'active'
+                && incoming().participantB == existing().participantB
+                && incoming().status == 'active'
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'typingB', 'lastReadB', 'updatedAt'
+                ])
+              )
+              ||
+              // Action 4: Either participant ends the room
+              (
+                incoming().participantB == existing().participantB
+                && incoming().status == 'ended'
+                && isRoomParticipant(existing(), incoming().endedBy)
+                && incoming().endedReason in ['left', 'blocked', 'reported']
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'endedBy', 'endedReason', 'typingA', 'typingB', 'updatedAt'
+                ])
+              )
+            )
+          )
+          || (
+            // Ended rooms cannot be reopened; allow only mutual Talk Again rematch signaling
+            existing().status == 'ended'
+            && incoming().status == 'ended'
+            && incoming().participantB == existing().participantB
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'talkAgainA', 'talkAgainB', 'rematchRoomId', 'updatedAt'
+            ])
+            && (
+              !('rematchRoomId' in incoming())
+              || existsAfter(/databases/$(database)/documents/rooms/$(incoming().rematchRoomId))
+            )
+          )
+        );
+
+      allow delete: if false;
+
+      // Subcollection: /rooms/{roomId}/messages/{messageId} (Master Gate)
+      match /messages/{messageId} {
+        allow get: if isValidId(roomId) && isValidId(messageId);
+        allow list: if isValidId(roomId);
+
+        allow create: if isValidId(roomId)
+          && isValidId(messageId)
+          && isValidMessage(incoming())
+          && isGuestOrAuthUid(incoming().senderId)
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'active'
+          && isRoomParticipant(get(/databases/$(database)/documents/rooms/$(roomId)).data, incoming().senderId);
+
+        allow update: if isValidId(roomId)
+          && isValidId(messageId)
+          && get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'active'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['reactions'])
+          && isValidReactionsMap(incoming().reactions);
+
+        allow delete: if false;
+      }
+    }
+
+    // --- Collection: /reports/{reportId} (create-only safety log) ---
+    match /reports/{reportId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(reportId)
+        && isValidReport(incoming())
+        && isGuestOrAuthUid(incoming().reporterId)
+        && incoming().reporterId != incoming().reportedUserId
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/rooms/$(incoming().roomId))
+        && isRoomParticipant(get(/databases/$(database)/documents/rooms/$(incoming().roomId)).data, incoming().reporterId);
+
+      allow update, delete: if false;
+    }
+
+    // --- Collection: /feedback/{feedbackId} (public submit, strictly owner/admin read & manage) ---
+    match /feedback/{feedbackId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(feedbackId)
+        && isValidFeedback(incoming())
+        && isGuestOrAuthUid(incoming().senderId)
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(feedbackId)
+        && incoming().status in ['new', 'reviewed']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if isAdmin() && isValidId(feedbackId);
+    }
+  }
+}

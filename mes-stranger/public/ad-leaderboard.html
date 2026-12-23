@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>Advertisement</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 728px;
+        height: 90px;
+        overflow: hidden;
+        background: transparent;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      iframe {
+        display: block;
+        border: 0;
+        width: 728px;
+        height: 90px;
+      }
+      img {
+        display: block;
+        max-width: 728px;
+        max-height: 90px;
+        height: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      window.atOptions = {
+        key: 'b9ace3ff733df631a176f1d90294f876',
+        format: 'iframe',
+        height: 90,
+        width: 728,
+        params: {},
+      };
+    </script>
+    <script
+      id="vk-ad-script"
+      data-cfasync="false"
+      src="https://bicea.org/22/b9ace3ff733df631a176f1d90294f876"
+    ></script>
+    <script>
+      (function () {
+        var SLOT = 'leaderboard';
+        var lastState = null;
+
+        function notify(filled) {
+          if (lastState === filled) return;
+          lastState = filled;
+          try {
+            if (window.parent && window.parent !== window) {
+              window.parent.postMessage(
+                { type: 'vk-ad-status', slot: SLOT, filled: Boolean(filled) },
+                '*'
+              );
+            }
+          } catch (e) {}
+        }
+
+        function hasVisibleCreative() {
+          var body = document.body;
+          if (!body) return false;
+          var nodes = body.querySelectorAll('iframe, img, object, embed, canvas, ins, a, div');
+          for (var i = 0; i < nodes.length; i++) {
+            var el = nodes[i];
+            var tag = el.tagName ? el.tagName.toLowerCase() : '';
+            var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+            if (tag === 'iframe' || tag === 'object' || tag === 'embed' || tag === 'canvas') {
+              if (!rect || (rect.width >= 80 && rect.height >= 40)) return true;
+            } else if (tag === 'img') {
+              if ((el.complete && el.naturalWidth >= 40) || (rect && rect.width >= 80 && rect.height >= 40)) {
+                return true;
+              }
+            } else if (rect && rect.width >= 120 && rect.height >= 40) {
+              return true;
+            }
+          }
+          return false;
+        }
+
+        function checkNow() {
+          if (hasVisibleCreative()) {
+            notify(true);
+            return true;
+          }
+          return false;
+        }
+
+        var adScript = document.getElementById('vk-ad-script');
+        if (adScript) {
+          adScript.addEventListener('error', function () {
+            window.setTimeout(function () {
+              if (!checkNow()) notify(false);
+            }, 350);
+          });
+          adScript.addEventListener('load', function () {
+            window.setTimeout(function () {
+              checkNow();
+            }, 300);
+          });
+        }
+
+        if (typeof MutationObserver !== 'undefined' && document.body) {
+          var observer = new MutationObserver(function () {
+            checkNow();
+          });
+          observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['src', 'style', 'width', 'height'],
+          });
+        }
+
+        checkNow();
+        window.setTimeout(function () {
+          if (!checkNow()) notify(false);
+        }, 4500);
+      })();
+    </script>
+  </body>
+</html>

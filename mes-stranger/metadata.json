@@ -1,0 +1,6 @@
+{
+  "name": "Veylora Kotha",
+  "description": "Every Stranger Has a Story. A calm, real-time, moderated 1-on-1 chat platform connecting people worldwide and across the Bangladesh community.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
